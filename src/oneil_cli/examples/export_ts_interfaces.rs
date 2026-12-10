@@ -3,6 +3,7 @@
 //!
 //! - [`oneil_cli::json_test_report::TestReport`] (`oneil test --format json`)
 //! - [`oneil_lsp::custom_requests::RenderedTree`] (LSP rendered view)
+//! - [`oneil_lsp::system_graph::SystemGraph`] (`oneil display` / system view)
 //!
 //! Prefer the repo-root helper scripts:
 //!
@@ -21,6 +22,7 @@ use std::{fs, path::PathBuf};
 
 use oneil_cli::json_test_report::TestReport;
 use oneil_lsp::custom_requests::RenderedTree;
+use oneil_lsp::system_graph::SystemGraph;
 use ts_rs::{Config, TS};
 
 #[expect(
@@ -58,5 +60,6 @@ fn main() {
     // root export; the second pass overwrites identical content.
     TestReport::export_all(&config).unwrap();
     RenderedTree::export_all(&config).unwrap();
+    SystemGraph::export_all(&config).unwrap();
     eprintln!("Wrote TypeScript bindings to {}", out_dir.display());
 }

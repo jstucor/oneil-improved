@@ -18,6 +18,7 @@ import {
     paramLayoutAtom,
     showDesignsAtom,
     showTraceAtom,
+    systemGraphAtom,
     viewModeAtom,
     type DetailPanelPosition,
     type ViewMode,
@@ -26,6 +27,7 @@ import type { RenderedNode } from "./types/model"
 import { getVsCodeApi } from "./vscode"
 import { InstanceTreeView } from "./views/InstanceTree"
 import { ModelGraphView } from "./views/ModelGraph"
+import { SystemGraphView } from "./views/SystemGraph"
 
 // ── App styled components ────────────────────────────────────────────────────
 
@@ -164,6 +166,12 @@ function AppContent() {
     // security context is fully established before Worker() is called.
     useEffect(() => { warmPdfWorker() }, [])
 
+    // Tell the extension which view is active (the System view stays on its
+    // root model instead of following the active editor).
+    useEffect(() => {
+        getVsCodeApi().postMessage({ type: "viewChanged", view })
+    }, [view])
+
     // Auto-open the detail panel whenever an equation is selected.
     const panelState = useAtomValue(detailPanelAtom)
     const setPanelOpen = useSetAtom(detailPanelOpenAtom)
@@ -174,6 +182,7 @@ function AppContent() {
     // The PDF panel is always shown when focusedPdfAtom is non-null (it
     // renders inside ContentRow, separate from the detail panel).
     const focusedPdf = useAtomValue(focusedPdfAtom)
+    const system = useAtomValue(systemGraphAtom)
 
     const hasDesigns =
         state.status === "ready" && treeHasDesigns(state.data.root)
@@ -187,17 +196,25 @@ function AppContent() {
                 <ContentRow>
                     <ViewContainer>
                         {state.status === "loading" && <StatusMessage>Loading…</StatusMessage>}
-                        {state.status === "error" && <StatusMessage $error>Error: {state.message}</StatusMessage>}
+                        {state.status === "error" && (view !== "system" || system.status === "empty") && (
+                            <StatusMessage $error>Error: {state.message}</StatusMessage>
+                        )}
                         {state.status === "ready" && view === "tree" && (
                             <InstanceTreeView node={state.data.root} referencePool={state.data.reference_pool} />
                         )}
                         {state.status === "ready" && view === "graph" && (
                             <ModelGraphView node={state.data.root} referencePool={state.data.reference_pool} />
                         )}
+                        {state.status !== "loading" && view === "system" && system.status === "ready" && (
+                            <SystemGraphView graph={system.data} />
+                        )}
+                        {state.status !== "loading" && view === "system" && system.status === "error" && (
+                            <StatusMessage $error>Error: {system.message}</StatusMessage>
+                        )}
                     </ViewContainer>
                     {focusedPdf && <PdfPanel />}
                 </ContentRow>
-                {panelOpen && <DetailPanel />}
+                {panelOpen && view !== "system" && <DetailPanel />}
             </ContentArea>
         </AppShell>
     )
@@ -236,7 +253,14 @@ function Toolbar({ view, onViewChange, hasDesigns }: ToolbarProps) {
             <ToolbarBtn $active={view === "graph"} onClick={() => onViewChange("graph")}>
                 Graph
             </ToolbarBtn>
-            {hasDesigns && (
+            <ToolbarBtn
+                $active={view === "system"}
+                onClick={() => onViewChange("system")}
+                title="One box per file, linked into a tree that ends at this model"
+            >
+                System
+            </ToolbarBtn>
+            {hasDesigns && view !== "system" && (
                 <ToolbarToggle title="Highlight design additions and overrides">
                     <input
                         type="checkbox"
@@ -246,14 +270,14 @@ function Toolbar({ view, onViewChange, hasDesigns }: ToolbarProps) {
                     Show Design Changes
                 </ToolbarToggle>
             )}
-            <ToolbarToggle title="Show trace/debug parameters">
+            {view !== "system" && <ToolbarToggle title="Show trace/debug parameters">
                 <input
                     type="checkbox"
                     checked={showTrace}
                     onChange={(e) => setShowTrace(e.target.checked)}
                 />
                 Show Trace Parameters
-            </ToolbarToggle>
+            </ToolbarToggle>}
             {view === "graph" && (
                 <ToolbarBtn
                     onClick={() => setLayout((l) => (l === "new" ? "classic" : "new"))}
@@ -262,13 +286,15 @@ function Toolbar({ view, onViewChange, hasDesigns }: ToolbarProps) {
                     {layout === "new" ? "name = expr" : "expr: name"}
                 </ToolbarBtn>
             )}
-            <ToolbarBtn
-                $active={panelOpen}
-                onClick={() => setPanelOpen((o) => !o)}
-                title={panelOpen ? "Close details panel" : "Open details panel"}
-            >
-                Details
-            </ToolbarBtn>
+            {view !== "system" && (
+                <ToolbarBtn
+                    $active={panelOpen}
+                    onClick={() => setPanelOpen((o) => !o)}
+                    title={panelOpen ? "Close details panel" : "Open details panel"}
+                >
+                    Details
+                </ToolbarBtn>
+            )}
             <FontSizeControls title="Adjust font size">
                 <ToolbarBtn
                     onClick={decreaseFontSize}

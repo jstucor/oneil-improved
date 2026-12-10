@@ -32,6 +32,7 @@ impl CliCommand {
             Some(Commands::Tree(args)) => &args.common,
             Some(Commands::Builtins(args)) => args.get_common_args(),
             Some(Commands::Independent(args)) => &args.common,
+            Some(Commands::Display(args)) => &args.common,
             Some(Commands::Lsp(args)) => &args.common,
             Some(Commands::Dev(args)) => args.get_common_args(),
             None => &self.default_eval.common,
@@ -112,6 +113,15 @@ pub enum Commands {
     /// Print the independent parameters in a model
     Independent(IndependentArgs),
 
+    /// Show the system tree of a model in a VS Code panel
+    ///
+    /// Evaluates the model without side effects (Python plotting windows are
+    /// suppressed and the Python call cache is never written), then opens the
+    /// Oneil extension's System view: one node per file, with lines for
+    /// `submodel`, `reference`, and alias imports.
+    #[clap(visible_alias = "d")]
+    Display(DisplayArgs),
+
     /// Run the LSP
     Lsp(LspArgs),
 
@@ -144,6 +154,24 @@ pub struct LspArgs {
     /// Do not scan workspace roots for model files at startup
     #[arg(long)]
     pub disable_workspace_discovery: bool,
+
+    #[command(flatten)]
+    pub common: CommonArgs,
+}
+
+/// Arguments for `oneil display`.
+#[derive(Args, Clone)]
+pub struct DisplayArgs {
+    /// Path to the Oneil model or design file to display
+    ///
+    /// If a design file (.one) is provided that declares `design <target>`,
+    /// the target model is displayed with the design applied.
+    #[arg(value_name = "FILE", value_parser = parse_model_path)]
+    pub file: ModelPath,
+
+    /// Print the system graph as JSON instead of opening VS Code
+    #[arg(long)]
+    pub json: bool,
 
     #[command(flatten)]
     pub common: CommonArgs,

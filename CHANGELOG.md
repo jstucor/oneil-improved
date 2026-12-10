@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `oneil display model.on` shows a model as a system tree in VS Code: one box per file, solid lines for `submodel`, dashed for `reference`, dotted for extraction aliases (and, optionally, imported Python files). Click a line to see which values flow across it, or a box to see its parameters with exported and imported values first. `--json` prints the graph instead. Evaluation is headless: matplotlib uses the `Agg` backend and the Python call cache is never written.
+- The language server answers `oneil/systemGraph`, and sets `MPLBACKEND=Agg` (unless already set) so Python helpers never open windows from the editor.
+
 ### Security
 
 - The CLI uses pyo3 0.29, which fixes an out-of-bounds read in Python list and tuple iterators and a missing `Sync` bound on Python closures.

@@ -15,6 +15,9 @@ import {
     navigateDetailPanelAtom,
     parsedBibliographyAtom,
     pdfCacheUriAtom,
+    systemGraphAtom,
+    systemSelectionAtom,
+    viewModeAtom,
     workspaceUriAtom,
     EMPTY_BIBLIOGRAPHY,
     loadParsedBibliography,
@@ -45,6 +48,7 @@ export function initMessageService(store: Store): void {
             if (fileChanged) {
                 store.set(navigateDetailPanelAtom, null)
                 store.set(detailPanelOpenAtom, false)
+                store.set(systemSelectionAtom, null)
             }
             store.set(bibliographyRawAtom, msg.bibliography ?? null)
             store.set(parsedBibliographyAtom, new Map(EMPTY_BIBLIOGRAPHY))
@@ -59,6 +63,15 @@ export function initMessageService(store: Store): void {
                     store.set(parsedBibliographyAtom, bib)
                 })
             }
+        } else if (msg.type === "systemGraph") {
+            store.set(
+                systemGraphAtom,
+                msg.data
+                    ? { status: "ready", data: msg.data }
+                    : { status: "error", message: msg.error ?? "could not build the system graph" },
+            )
+        } else if (msg.type === "showView") {
+            store.set(viewModeAtom, msg.view)
         } else if (msg.type === "error") {
             store.set(appStateAtom, { status: "error", message: msg.message })
         }

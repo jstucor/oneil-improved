@@ -21,7 +21,8 @@
     "url": "https://github.com/careweather/oneil.git"
   },
   "activationEvents": [
-    "onStartupFinished"
+    "onStartupFinished",
+    "onUri"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -40,6 +41,11 @@
         "command": "oneil.reloadRenderedView",
         "title": "Oneil: Reload Rendered View",
         "icon": "$(refresh)"
+      },
+      {
+        "command": "oneil.displaySystem",
+        "title": "Oneil: Display System",
+        "icon": "$(type-hierarchy)"
       },
       {
         "command": "oneil.pdf.toggleOfflineMode",
@@ -63,6 +69,11 @@
       "editor/title": [
         {
           "command": "oneil.openRenderedView",
+          "when": "resourceLangId == oneil",
+          "group": "navigation"
+        },
+        {
+          "command": "oneil.displaySystem",
           "when": "resourceLangId == oneil",
           "group": "navigation"
         },

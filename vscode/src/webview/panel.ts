@@ -7,6 +7,19 @@ import { readBibliography } from "../bibliography/locate"
 /** The command name the LSP registers as an executeCommand handler. */
 const INSTANCE_TREE_COMMAND = "oneil/instanceTree"
 
+/** File-level system graph for the System view (`oneil display`). */
+const SYSTEM_GRAPH_COMMAND = "oneil/systemGraph"
+
+/** Top-level views of the rendered view webview. */
+export type RenderedViewMode = "tree" | "graph" | "system"
+
+export interface OpenRenderedViewOptions {
+    /** View to switch to once the panel is ready. */
+    view?: RenderedViewMode
+    /** Column to open a new panel in. Defaults to beside the active editor. */
+    column?: vscode.ViewColumn
+}
+
 /**
  * Singleton panel instance; at most one rendered view is open at a time.
  */
@@ -31,15 +44,17 @@ export async function openRenderedView(
     uri: vscode.Uri,
     client: LanguageClient,
     context: vscode.ExtensionContext,
+    options: OpenRenderedViewOptions = {},
 ): Promise<void> {
     if (currentPanel) {
         // Webview already mounted — reveal and refresh immediately.
         currentPanel.reveal(uri)
+        if (options.view) currentPanel.showView(options.view)
         await currentPanel.refresh()
     } else {
         // New panel — refresh is triggered by the "ready" message from the
         // React app once it has mounted its message listener.
-        currentPanel = new RenderedViewPanel(uri, client, context)
+        currentPanel = new RenderedViewPanel(uri, client, context, options)
         currentPanel.onDispose(() => {
             currentPanel = undefined
         })
@@ -55,15 +70,21 @@ class RenderedViewPanel {
     private readonly context: vscode.ExtensionContext
     private readonly disposables: vscode.Disposable[] = []
     private disposed = false
+    /** View to switch to when the webview reports ready (first open only). */
+    private pendingView: RenderedViewMode | undefined
+    /** View currently shown in the webview, as reported by the webview. */
+    private currentView: RenderedViewMode = "tree"
 
     constructor(
         uri: vscode.Uri,
         client: LanguageClient,
         context: vscode.ExtensionContext,
+        options: OpenRenderedViewOptions = {},
     ) {
         this.uri = uri
         this.client = client
         this.context = context
+        this.pendingView = options.view
 
         const webviewDistUri = vscode.Uri.joinPath(context.extensionUri, "out", "model-renderer")
         const workspaceFolders = vscode.workspace.workspaceFolders
@@ -85,7 +106,7 @@ class RenderedViewPanel {
         this.panel = vscode.window.createWebviewPanel(
             "oneilRenderedView",
             `Oneil: ${basename(uri)}`,
-            vscode.ViewColumn.Beside,
+            options.column ?? vscode.ViewColumn.Beside,
             {
                 enableScripts: true,
                 localResourceRoots,
@@ -133,6 +154,9 @@ class RenderedViewPanel {
         vscode.window.onDidChangeActiveTextEditor(
             (editor) => {
                 if (!editor || editor.document.languageId !== "oneil") { return }
+                // The System view stays on the model it was opened for, so
+                // opening a file from the tree does not re-root the tree.
+                if (this.currentView === "system") { return }
 
                 if (editor.document.uri.toString() !== this.uri.toString()) {
                     this.uri = editor.document.uri
@@ -180,6 +204,11 @@ class RenderedViewPanel {
         this.panel.reveal(undefined, false)
     }
 
+    /** Switches the webview to the given top-level view. */
+    showView(view: RenderedViewMode): void {
+        this.panel.webview.postMessage({ type: "showView", view })
+    }
+
     /**
      * Fetches a fresh instance tree from the LSP and posts it to the webview.
      * Also reads bibliography files from the workspace (if present) and
@@ -215,6 +244,26 @@ class RenderedViewPanel {
             const message = err instanceof Error ? err.message : String(err)
             this.panel.webview.postMessage({ type: "error", message })
         }
+        await this.refreshSystemGraph()
+    }
+
+    /**
+     * Fetches the file-level system graph. Sent separately from the instance
+     * tree so that a failure in one view never blanks the other.
+     */
+    private async refreshSystemGraph(): Promise<void> {
+        try {
+            const graph = await this.client.sendRequest<unknown>(
+                "workspace/executeCommand",
+                { command: SYSTEM_GRAPH_COMMAND, arguments: [this.uri.toString()] },
+            )
+            if (this.disposed) return
+            this.panel.webview.postMessage({ type: "systemGraph", data: graph ?? null, error: graph ? null : "The language server does not support the System view. Update the Oneil CLI." })
+        } catch (err) {
+            if (this.disposed) return
+            const error = err instanceof Error ? err.message : String(err)
+            this.panel.webview.postMessage({ type: "systemGraph", data: null, error })
+        }
     }
 
     /** Registers a callback for when the panel is disposed. */
@@ -227,7 +276,28 @@ class RenderedViewPanel {
         const msg = message as { type: string }
 
         if (msg.type === "ready") {
-            this.refresh()
+            if (this.pendingView) {
+                this.showView(this.pendingView)
+                this.pendingView = undefined
+            }
+            void this.refresh()
+            return
+        }
+        if (msg.type === "viewChanged") {
+            const view = (msg as { type: "viewChanged"; view: unknown }).view
+            if (view === "tree" || view === "graph" || view === "system") {
+                this.currentView = view
+            }
+            return
+        }
+        if (msg.type === "openFile") {
+            const path = (msg as { type: "openFile"; path: unknown }).path
+            if (typeof path === "string" && path.length > 0) {
+                void vscode.window.showTextDocument(vscode.Uri.file(path), {
+                    viewColumn: vscode.ViewColumn.One,
+                    preview: false,
+                })
+            }
             return
         }
         if (msg.type === "reload") {

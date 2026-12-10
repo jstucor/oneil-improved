@@ -22,6 +22,7 @@ mod path;
 mod references;
 mod rename;
 mod symbol_lookup;
+pub mod system_graph;
 mod workspace;
 
 use std::path::PathBuf;
@@ -144,7 +145,10 @@ impl LanguageServer for Backend {
                 definition_provider: Some(OneOf::Left(true)),
                 hover_provider: Some(HoverProviderCapability::Simple(true)),
                 execute_command_provider: Some(ExecuteCommandOptions {
-                    commands: vec!["oneil/instanceTree".to_string()],
+                    commands: vec![
+                        "oneil/instanceTree".to_string(),
+                        "oneil/systemGraph".to_string(),
+                    ],
                     ..Default::default()
                 }),
                 rename_provider: Some(OneOf::Right(RenameOptions {
@@ -362,7 +366,8 @@ impl LanguageServer for Backend {
     }
 
     async fn execute_command(&self, params: ExecuteCommandParams) -> Result<Option<LSPAny>> {
-        if params.command != "oneil/instanceTree" {
+        let command = params.command.as_str();
+        if command != "oneil/instanceTree" && command != "oneil/systemGraph" {
             return Ok(None);
         }
 
@@ -379,7 +384,7 @@ impl LanguageServer for Backend {
             .and_then(|v| v.as_str())
             .ok_or_else(|| jsonrpc::Error {
                 code: jsonrpc::ErrorCode::InvalidParams,
-                message: "oneil/instanceTree requires a file URI argument".into(),
+                message: format!("{command} requires a file URI argument").into(),
                 data: None,
             })?;
 
@@ -403,18 +408,17 @@ impl LanguageServer for Backend {
 
         let result = {
             let mut runtime = self.runtime.lock().expect("runtime mutex poisoned");
-            custom_requests::build_instance_tree(&mut runtime, &model_path)
+            if command == "oneil/systemGraph" {
+                system_graph::build_system_graph(&mut runtime, &model_path)
+                    .and_then(|graph| serde_json::to_value(graph).map_err(|e| e.to_string()))
+            } else {
+                custom_requests::build_instance_tree(&mut runtime, &model_path)
+                    .and_then(|tree| serde_json::to_value(tree).map_err(|e| e.to_string()))
+            }
         };
 
         match result {
-            Ok(tree) => {
-                let json = serde_json::to_value(tree).map_err(|e| jsonrpc::Error {
-                    code: jsonrpc::ErrorCode::InternalError,
-                    message: format!("serialization error: {e}").into(),
-                    data: None,
-                })?;
-                Ok(Some(json))
-            }
+            Ok(json) => Ok(Some(json)),
             Err(msg) => Err(jsonrpc::Error {
                 code: jsonrpc::ErrorCode::InternalError,
                 message: msg.into(),

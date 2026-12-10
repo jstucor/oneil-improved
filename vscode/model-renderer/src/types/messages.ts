@@ -6,6 +6,7 @@
  */
 
 import type { RenderedTree } from "./model"
+import type { SystemGraph } from "./system"
 
 // ── Extension → webview ───────────────────────────────────────────────────────
 
@@ -48,6 +49,13 @@ export type ExtensionMessage =
         fileUri: string
       }
     | { type: "error"; message: string }
+    /**
+     * File-level system graph for the System view. Sent after each
+     * `instanceTree` push; `error` is set when the graph could not be built.
+     */
+    | { type: "systemGraph"; data: SystemGraph | null; error: string | null }
+    /** Switches the top-level view, e.g. to "system" for `oneil display`. */
+    | { type: "showView"; view: "tree" | "graph" | "system" }
 
 // ── Webview → extension ───────────────────────────────────────────────────────
 
@@ -56,6 +64,10 @@ export type WebviewMessage =
     | { type: "ready" }
     /** Requests the extension to re-fetch and push a fresh instance tree. */
     | { type: "reload" }
+    /** Reports the active top-level view so the extension can adapt. */
+    | { type: "viewChanged"; view: "tree" | "graph" | "system" }
+    /** Opens a model or Python file in an editor (System view double-click). */
+    | { type: "openFile"; path: string }
     /**
      * Requests the extension to open a PDF in the dedicated PDF viewer panel,
      * optionally at a specific page.  The extension resolves `cachePath`

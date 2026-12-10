@@ -9,7 +9,7 @@ import { atomWithStorage } from "jotai/utils"
 
 // ── View mode ─────────────────────────────────────────────────────────────────
 
-export type ViewMode = "tree" | "graph"
+export type ViewMode = "tree" | "graph" | "system"
 
 /** Which top-level view is active. Drives per-view effective defaults. */
 export const viewModeAtom = atom<ViewMode>("tree")
