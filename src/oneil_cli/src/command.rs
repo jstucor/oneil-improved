@@ -173,6 +173,17 @@ pub struct DisplayArgs {
     #[arg(long)]
     pub json: bool,
 
+    /// What-if value for a parameter, as `FILE:PARAM=VALUE` (with `--json`)
+    ///
+    /// The value is a number in the parameter's own unit and replaces the
+    /// parameter on every instance of FILE, in memory only. Values outside
+    /// the parameter's limits are rejected with the usual limit error. May be
+    /// given several times.
+    ///
+    /// Example: `--set rover.on:m_c=400`
+    #[arg(long = "set", value_name = "FILE:PARAM=VALUE", requires = "json")]
+    pub overrides: Vec<String>,
+
     #[command(flatten)]
     pub common: CommonArgs,
 }

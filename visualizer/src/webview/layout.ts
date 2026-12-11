@@ -6,8 +6,10 @@
  * No React or ReactFlow rendering here so it can be unit-tested in Node.
  */
 import dagre from "@dagrejs/dagre"
-import type { LinkKind, SystemGraph } from "../types/system"
-import type { SystemOrientation } from "../store/atoms/system"
+import type { LinkKind, SystemGraph } from "oneil-ts-interfaces"
+
+/** Where the root model sits: top, bottom, left, or right of the screen. */
+export type SystemOrientation = "TB" | "BT" | "LR" | "RL"
 
 export const SYSTEM_NODE_W = 240
 export const SYSTEM_NODE_H = 58

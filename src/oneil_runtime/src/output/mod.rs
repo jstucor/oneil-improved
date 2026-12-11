@@ -8,8 +8,8 @@ pub use oneil_ast as ast;
 pub use oneil_ir as ir;
 pub use oneil_output::{
     BuiltinDependency, DebugInfo, DependencySet, EvaluatedValue, ExternalDependency, Model,
-    ModelEvalErrors, Number, Parameter, ParameterDependency, PrintLevel, Test, TestResult, Unit,
-    Value,
+    ModelEvalErrors, Number, Parameter, ParameterDependency, ParameterLimits, PrintLevel, Test,
+    TestResult, Unit, Value,
 };
 pub use oneil_python::function::PythonModule;
 pub use oneil_shared::{error::OneilDiagnostic, span::Span};

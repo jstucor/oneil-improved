@@ -57,28 +57,6 @@ export async function activate(context: vscode.ExtensionContext) {
             }
             await openRenderedView(editor.document.uri, client, context)
         }),
-        vscode.commands.registerCommand("oneil.displaySystem", async (uri?: vscode.Uri) => {
-            const target = uri ?? vscode.window.activeTextEditor?.document.uri
-            if (!target || !isOneilFile(target)) {
-                void vscode.window.showWarningMessage(
-                    "Oneil: open a Oneil file (.on or .one) before displaying its system.",
-                )
-                return
-            }
-            await displaySystem(target, context)
-        }),
-        // `oneil display model.on` opens vscode://<publisher>.<name>/display?file=<path>
-        vscode.window.registerUriHandler({
-            handleUri: async (uri: vscode.Uri) => {
-                if (uri.path !== "/display") return
-                const file = new URLSearchParams(uri.query).get("file")
-                if (!file) {
-                    void vscode.window.showErrorMessage("Oneil: display link is missing the file to show.")
-                    return
-                }
-                await displaySystem(vscode.Uri.file(file), context)
-            },
-        }),
         vscode.commands.registerCommand("oneil.reloadRenderedView", () =>
             reloadRenderedView(),
         ),
@@ -136,35 +114,6 @@ export async function activate(context: vscode.ExtensionContext) {
     )
 
     client?.info("extension is now active!")
-}
-
-function isOneilFile(uri: vscode.Uri): boolean {
-    return uri.path.endsWith(".on") || uri.path.endsWith(".one")
-}
-
-/**
- * Waits for the language server client, which may still be starting when
- * VS Code is launched by `oneil display`.
- */
-async function waitForClient(timeoutMs = 30_000): Promise<LanguageClient | undefined> {
-    const start = Date.now()
-    while (!client && Date.now() - start < timeoutMs) {
-        await new Promise((resolve) => setTimeout(resolve, 200))
-    }
-    return client
-}
-
-/** Opens the System view (file tree) for a model or design file. */
-async function displaySystem(uri: vscode.Uri, context: vscode.ExtensionContext): Promise<void> {
-    const languageClient = await waitForClient()
-    if (!languageClient) {
-        void vscode.window.showWarningMessage("Oneil: language server is not running.")
-        return
-    }
-    await openRenderedView(uri, languageClient, context, {
-        view: "system",
-        column: vscode.window.activeTextEditor ? vscode.ViewColumn.Beside : vscode.ViewColumn.Active,
-    })
 }
 
 /** Refreshes the status bar label to reflect the current offline/online mode. */

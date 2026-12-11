@@ -120,6 +120,52 @@ impl InstanceGraph {
             validation_errors: Vec::new(),
         }
     }
+
+    /// Replaces the value of parameter `name` on every instance of `file`
+    /// in this graph with the literal `value`, keeping the parameter's unit
+    /// and limits. Used for "what-if" evaluation (visualizer sliders); the
+    /// source files are never touched.
+    ///
+    /// The number is interpreted in the parameter's declared unit. Returns
+    /// how many instances were changed (0 when the file or parameter is not
+    /// in the graph).
+    pub fn override_parameter_value(
+        &mut self,
+        file: &ModelPath,
+        name: &ParameterName,
+        value: f64,
+    ) -> usize {
+        fn visit(
+            model: &mut InstancedModel,
+            file: &ModelPath,
+            name: &ParameterName,
+            value: f64,
+        ) -> usize {
+            let mut count = 0;
+            if model.path() == file
+                && let Some(param) = model.parameters_mut().get_mut(name)
+            {
+                let unit = match param.value() {
+                    ir::ParameterValue::Simple(_, unit)
+                    | ir::ParameterValue::Piecewise(_, unit) => unit.clone(),
+                };
+                let literal = ir::Expr::literal(Span::synthetic(), ir::Literal::Number(value));
+                *param.value_mut() = ir::ParameterValue::simple(literal, unit);
+                *param.dependencies_mut() = ir::Dependencies::new();
+                count += 1;
+            }
+            for submodel in model.submodels_mut().values_mut() {
+                count += visit(&mut submodel.instance, file, name, value);
+            }
+            count
+        }
+
+        let mut count = visit(&mut self.root, file, name, value);
+        for model in self.reference_pool.values_mut() {
+            count += visit(model, file, name, value);
+        }
+        count
+    }
 }
 
 /// Metadata stored alongside each model's template in the resolution results.

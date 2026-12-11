@@ -18,6 +18,8 @@ mod python;
 mod source;
 mod util;
 
+pub use eval::ParameterOverride;
+
 use crate::cache::{AstCache, EvalCache, PythonCallCache, PythonImportCache, SourceCache};
 use indexmap::IndexMap;
 use oneil_builtins::BuiltinRef;
@@ -79,6 +81,8 @@ pub struct Runtime {
     /// source. `None` before the first eval (or after a cache clear),
     /// which `get_model_diagnostics` treats as "no graph-time errors yet".
     composed_graph: Option<InstanceGraph>,
+    /// Overrides from the last evaluation that matched no parameter.
+    unmatched_overrides: Vec<eval::ParameterOverride>,
     python_import_cache: PythonImportCache,
     python_call_cache: PythonCallCache,
     builtins: BuiltinRef,

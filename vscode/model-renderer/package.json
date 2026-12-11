@@ -13,7 +13,6 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@dagrejs/dagre": "^1.1.8",
     "citation-js": "^0.7.22",
     "jotai": "^2.20.3",
     "katex": "^0.18.11",

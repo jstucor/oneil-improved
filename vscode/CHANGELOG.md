@@ -6,10 +6,6 @@
     Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 -->
 
-## Unreleased
-
-- New **System** tab in the rendered view, and an **Oneil: Display System** command and editor button. It draws the model as a tree of files that you can zoom and pan, with the root at the top, bottom, left or right. Click a line to see the values passed between two files, or a box to see its parameters. Double-click a box to open the file. `oneil display model.on` opens it from the terminal through a `vscode://careweather.oneil/display` link.
-
 ## v1.0.1 - 2026-08-26
 
 - Bump ESLint 10, vscode-languageclient 10, Vite 8, and @vitejs/plugin-react 6 so patched transitives (minimatch, brace-expansion, postcss, picomatch) come in from parent ranges. The extension now requires VS Code 1.91+.

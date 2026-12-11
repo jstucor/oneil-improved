@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest"
-import { edgeId, handleSides, layoutSystem, PYTHON_ID_PREFIX } from "../systemLayout"
-import type { SystemGraph, SystemNode } from "../../types/system"
+import { edgeId, handleSides, layoutSystem, PYTHON_ID_PREFIX } from "../layout"
+import type { SystemGraph, SystemNode } from "oneil-ts-interfaces"
 
 function node(id: string, depth: number): SystemNode {
     return {

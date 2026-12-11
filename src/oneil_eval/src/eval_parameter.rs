@@ -21,6 +21,8 @@ pub struct EvalParameterResult {
     pub value: Value,
     pub expr_span: Span,
     pub warnings: Vec<EvalWarning>,
+    /// The evaluated limits, in the parameter's own unit.
+    pub limits: output::ParameterLimits,
 }
 
 /// Evaluates a parameter and returns the resulting value.
@@ -120,6 +122,7 @@ pub fn eval_parameter_from_resolved_value<E: ExternalEvaluationContext>(
 
     // check that the value is within the provided limits
     let limits = eval_limits(parameter.limits(), context)?;
+    let output_limits = limits_in_value_unit(&limits, &value);
     verify_value_is_within_limits(&value, expr_span, limits)?;
 
     let warnings = context.take_expression_warnings();
@@ -128,6 +131,7 @@ pub fn eval_parameter_from_resolved_value<E: ExternalEvaluationContext>(
         value,
         expr_span: expr_span.clone(),
         warnings,
+        limits: output_limits,
     })
 }
 
@@ -204,6 +208,36 @@ fn get_piecewise_result<'a, E: ExternalEvaluationContext>(
     };
 
     Ok((matching_branch_result, matching_branch_expr_span))
+}
+
+/// Expresses evaluated limits in the unit of the parameter's value, for
+/// consumers (such as the visualizer's sliders) that compare them directly.
+fn limits_in_value_unit(limits: &Limits, value: &Value) -> output::ParameterLimits {
+    let to_value = |number: &Number, limit_unit: Option<&Unit>| match value {
+        Value::MeasuredNumber(param) => {
+            let unit = limit_unit
+                .filter(|u| u.dimensionally_eq(param.unit()))
+                .unwrap_or_else(|| param.unit());
+            Value::MeasuredNumber(
+                MeasuredNumber::from_number_and_unit(*number, unit.clone())
+                    .with_unit(param.unit().clone()),
+            )
+        }
+        Value::Boolean(_) | Value::String(_) | Value::Number(_) => Value::Number(*number),
+    };
+    match limits {
+        Limits::AnyStringOrBooleanOrPositiveNumber => output::ParameterLimits::Default,
+        Limits::NumberRange { min, max, unit, .. } => output::ParameterLimits::Range {
+            min: to_value(min, unit.as_ref()),
+            max: to_value(max, unit.as_ref()),
+        },
+        Limits::NumberDiscrete { values, unit, .. } => output::ParameterLimits::Discrete {
+            values: values.iter().map(|v| to_value(v, unit.as_ref())).collect(),
+        },
+        Limits::StringDiscrete { values, .. } => output::ParameterLimits::Discrete {
+            values: values.iter().cloned().map(Value::String).collect(),
+        },
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -776,6 +810,7 @@ pub fn build_output_parameter<E: ExternalEvaluationContext>(
     value: Value,
     expr_span: Span,
     warnings: Vec<EvalWarning>,
+    limits: output::ParameterLimits,
     parameter: &ir::Parameter,
     context: &mut EvalContext<'_, E>,
 ) -> output::Parameter {
@@ -868,6 +903,7 @@ pub fn build_output_parameter<E: ExternalEvaluationContext>(
         dependencies,
         expr_span,
         warnings,
+        limits,
     }
 }
 

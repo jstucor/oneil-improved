@@ -18,7 +18,7 @@ use std::collections::HashSet;
 
 use indexmap::{IndexMap, IndexSet};
 use oneil_frontend::{InstanceGraph, InstancedModel};
-use oneil_runtime::{Runtime, output, output::error::RuntimeErrors};
+use oneil_runtime::{ParameterOverride, Runtime, output, output::error::RuntimeErrors};
 use oneil_shared::paths::ModelPath;
 use serde::Serialize;
 
@@ -84,6 +84,44 @@ pub struct SystemParameter {
     pub is_exported: bool,
     /// `true` when this parameter reads a parameter from another file.
     pub is_imported: bool,
+    /// The parameter's limits in its own unit (slider range).
+    pub limits: SystemLimits,
+}
+
+/// Evaluated limits of a parameter, in the parameter's own unit.
+#[derive(Debug, Serialize)]
+#[cfg_attr(feature = "ts-bindings", derive(ts_rs::TS))]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum SystemLimits {
+    /// No limits declared: numbers must be non-negative, `(0, inf)`.
+    Default,
+    /// Continuous `(min, max)` limits.
+    Range {
+        /// Lower bound.
+        min: output::EvaluatedValue,
+        /// Upper bound.
+        max: output::EvaluatedValue,
+    },
+    /// Discrete `[a, b, ...]` limits.
+    Discrete {
+        /// The allowed values.
+        values: Vec<output::EvaluatedValue>,
+    },
+}
+
+impl From<&output::ParameterLimits> for SystemLimits {
+    fn from(limits: &output::ParameterLimits) -> Self {
+        match limits {
+            output::ParameterLimits::Default => Self::Default,
+            output::ParameterLimits::Range { min, max } => Self::Range {
+                min: output::EvaluatedValue::from(min),
+                max: output::EvaluatedValue::from(max),
+            },
+            output::ParameterLimits::Discrete { values } => Self::Discrete {
+                values: values.iter().map(output::EvaluatedValue::from).collect(),
+            },
+        }
+    }
 }
 
 /// How a parent file links to a child file.
@@ -166,7 +204,7 @@ pub fn build_system_graph(
     runtime: &mut Runtime,
     model_path: &ModelPath,
 ) -> Result<SystemGraph, String> {
-    let (graph, errors) = build_system_graph_with_errors(runtime, model_path);
+    let (graph, errors) = build_system_graph_with_errors(runtime, model_path, &[]);
     graph.ok_or_else(|| {
         let messages: Vec<String> = errors
             .to_vec()
@@ -181,16 +219,19 @@ pub fn build_system_graph(
     })
 }
 
-/// Like [`build_system_graph`], but also returns the evaluation diagnostics so
-/// a caller can print them in full. The graph is `None` when the model could
+/// Builds the graph with "what-if" `overrides`, returning diagnostics too.
+///
+/// Unlike [`build_system_graph`], the evaluation diagnostics are returned in
+/// full so a caller can print them. The graph is `None` when the model could
 /// not be evaluated.
 pub fn build_system_graph_with_errors(
     runtime: &mut Runtime,
     model_path: &ModelPath,
+    overrides: &[ParameterOverride],
 ) -> (Option<SystemGraph>, RuntimeErrors) {
     let mut builder = Builder::default();
     let errors = {
-        let (model_opt, errors) = runtime.eval_model(model_path);
+        let (model_opt, errors) = runtime.eval_model_with_overrides(model_path, overrides);
         let Some(model) = model_opt else {
             return (None, errors);
         };
@@ -549,6 +590,7 @@ fn to_param(param: &output::Parameter) -> SystemParameter {
             output::PrintLevel::Trace => "trace",
             output::PrintLevel::Performance => "performance",
         },
+        limits: SystemLimits::from(&param.limits),
         // Filled in by `Builder::finish`, which has the IR's dependency data.
         is_independent: false,
         is_exported: false,

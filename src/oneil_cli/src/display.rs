@@ -3,14 +3,14 @@
 use std::{env, fmt::Write as _, path::Path, process::Command};
 
 use anstream::{eprintln, println};
-use oneil_runtime::{CacheWritePolicy, Runtime, output::error::RuntimeErrors};
-use oneil_shared::paths::ModelPath;
+use oneil_runtime::{CacheWritePolicy, ParameterOverride, Runtime, output::error::RuntimeErrors};
+use oneil_shared::{paths::ModelPath, symbols::ParameterName};
 
 use crate::{command::DisplayArgs, print_error};
 
 /// Extension id that registers the `vscode://<id>/display` URI handler.
 /// Override with `ONEIL_VSCODE_EXTENSION` (e.g. for a fork's extension).
-const DEFAULT_EXTENSION_ID: &str = "careweather.oneil";
+const DEFAULT_EXTENSION_ID: &str = "jstucor.oneil-visualizer";
 
 /// Editor launcher. Override with `ONEIL_VSCODE_COMMAND` (e.g. `code-insiders`
 /// or `cursor`).
@@ -49,8 +49,31 @@ pub fn handle_display_command(args: &DisplayArgs, cache_read: oneil_runtime::Cac
     let file = ModelPath::try_from(absolute.as_path()).unwrap_or_else(|()| args.file.clone());
 
     if args.json {
-        let (graph, errors) =
-            oneil_lsp::system_graph::build_system_graph_with_errors(&mut runtime, &file);
+        let overrides = match args
+            .overrides
+            .iter()
+            .map(|o| parse_override(o))
+            .collect::<Result<Vec<_>, _>>()
+        {
+            Ok(overrides) => overrides,
+            Err(message) => {
+                eprintln!("oneil display: {message}");
+                std::process::exit(2);
+            }
+        };
+        let (graph, errors) = oneil_lsp::system_graph::build_system_graph_with_errors(
+            &mut runtime,
+            &file,
+            &overrides,
+        );
+        if let Some(unmatched) = runtime.unmatched_overrides().first() {
+            eprintln!(
+                "oneil display: no parameter `{}` in {}",
+                unmatched.parameter.as_str(),
+                unmatched.file.as_path().display()
+            );
+            std::process::exit(1);
+        }
         exit_on_errors(&errors, args.common.dev_show_internal_errors);
         match graph.map(|g| serde_json::to_string_pretty(&g)) {
             Some(Ok(json)) => println!("{json}"),
@@ -93,6 +116,31 @@ pub fn handle_display_command(args: &DisplayArgs, cache_read: oneil_runtime::Cac
             std::process::exit(1);
         }
     }
+}
+
+/// Parses `FILE:PARAM=VALUE`. FILE may be relative to the working directory.
+fn parse_override(text: &str) -> Result<ParameterOverride, String> {
+    let invalid = || format!("invalid --set `{text}`: expected FILE:PARAM=VALUE");
+    let (target, value) = text.rsplit_once('=').ok_or_else(invalid)?;
+    let (file, parameter) = target.rsplit_once(':').ok_or_else(invalid)?;
+    if file.is_empty() || parameter.is_empty() {
+        return Err(invalid());
+    }
+    let value: f64 = value
+        .trim()
+        .parse()
+        .map_err(|_| format!("invalid --set `{text}`: `{value}` is not a number"))?;
+    if !value.is_finite() {
+        return Err(format!("invalid --set `{text}`: value must be finite"));
+    }
+    let absolute = std::path::absolute(file).unwrap_or_else(|_| Path::new(file).to_path_buf());
+    let file = ModelPath::try_from(absolute.as_path())
+        .map_err(|()| format!("invalid --set `{text}`: `{file}` is not a .on file"))?;
+    Ok(ParameterOverride {
+        file,
+        parameter: ParameterName::from(parameter.trim()),
+        value,
+    })
 }
 
 #[expect(clippy::exit, reason = "scriptable: exit 1 when the model has errors")]
@@ -145,10 +193,25 @@ mod tests {
     }
 
     #[test]
+    fn parse_override_splits_file_param_and_value() {
+        let o = parse_override("/m/rover.on:m_c=400.5").expect("valid");
+        assert_eq!(o.file.as_path(), Path::new("/m/rover.on"));
+        assert_eq!(o.parameter.as_str(), "m_c");
+        assert!((o.value - 400.5).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn parse_override_rejects_bad_input() {
+        assert!(parse_override("rover.on=1").is_err());
+        assert!(parse_override("/m/rover.on:m_c=abc").is_err());
+        assert!(parse_override("/m/rover.on:m_c=inf").is_err());
+    }
+
+    #[test]
     fn display_url_uses_extension_id() {
         assert_eq!(
-            display_url("careweather.oneil", Path::new("/m/rover.on")),
-            "vscode://careweather.oneil/display?file=%2Fm%2Frover.on"
+            display_url("jstucor.oneil-visualizer", Path::new("/m/rover.on")),
+            "vscode://jstucor.oneil-visualizer/display?file=%2Fm%2Frover.on"
         );
     }
 }

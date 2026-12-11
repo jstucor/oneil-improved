@@ -26,6 +26,7 @@ impl Runtime {
             design_info: IndexMap::new(),
             eval_cache: EvalCache::new(),
             composed_graph: None,
+            unmatched_overrides: Vec::new(),
             python_import_cache: PythonImportCache::new(),
             python_call_cache: PythonCallCache::new(
                 cache_dir,

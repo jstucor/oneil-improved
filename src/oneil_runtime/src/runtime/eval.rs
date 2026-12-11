@@ -32,7 +32,25 @@ type EvalModelAndExpressionsResult<'runtime, 'expr> = (
     Vec<OneilDiagnostic>,
 );
 
+/// A "what-if" value for one parameter of one model file, in the
+/// parameter's own unit. See [`Runtime::eval_model_with_overrides`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct ParameterOverride {
+    /// The model file that declares the parameter.
+    pub file: ModelPath,
+    /// The parameter to override.
+    pub parameter: oneil_shared::symbols::ParameterName,
+    /// The new value, in the parameter's declared unit.
+    pub value: f64,
+}
+
 impl Runtime {
+    /// Overrides from the last evaluation that matched no parameter.
+    #[must_use]
+    pub fn unmatched_overrides(&self) -> &[ParameterOverride] {
+        &self.unmatched_overrides
+    }
+
     /// Evaluates a model or design file.
     ///
     /// If `path` is a `.one` design file that declares `design <target>`, the
@@ -46,10 +64,31 @@ impl Runtime {
         &mut self,
         path: &ModelPath,
     ) -> (Option<output::reference::ModelReference<'_>>, RuntimeErrors) {
+        self.eval_model_with_overrides(path, &[])
+    }
+
+    /// Evaluates a model with "what-if" parameter overrides applied in memory.
+    ///
+    /// Each override replaces the value of a parameter on every instance of
+    /// its file with a number in the parameter's own unit, keeping the
+    /// parameter's limits (so out-of-range values are reported as the usual
+    /// limit errors). Source files and caches of source are never modified.
+    ///
+    /// Overrides that name a file or parameter not in the model are ignored;
+    /// use [`Self::unmatched_overrides`] to report them.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RuntimeErrors`] if the model could not be evaluated.
+    pub fn eval_model_with_overrides(
+        &mut self,
+        path: &ModelPath,
+        overrides: &[ParameterOverride],
+    ) -> (Option<output::reference::ModelReference<'_>>, RuntimeErrors) {
         let (eval_path, design_path) = self.resolve_design_redirect(path.clone());
 
         // Evaluate the model (with optional design) - populates caches
-        self.eval_model_internal(&eval_path, design_path.as_ref());
+        self.eval_model_internal(&eval_path, design_path.as_ref(), overrides);
 
         // Look up the model reference from cache
         let model_opt = self
@@ -90,7 +129,7 @@ impl Runtime {
         let (eval_path, design_path) = self.resolve_design_redirect(path.clone());
 
         // Evaluate the model (with optional design) - populates caches
-        self.eval_model_internal(&eval_path, design_path.as_ref());
+        self.eval_model_internal(&eval_path, design_path.as_ref(), &[]);
 
         // Evaluate the expressions
         let (expr_results, expr_errors) = self.eval_expressions_internal(expressions, &eval_path);
@@ -226,7 +265,12 @@ impl Runtime {
     }
 
     /// Internal evaluation that populates caches without returning references.
-    fn eval_model_internal(&mut self, path: &ModelPath, design_path: Option<&DesignPath>) {
+    fn eval_model_internal(
+        &mut self,
+        path: &ModelPath,
+        design_path: Option<&DesignPath>,
+        overrides: &[ParameterOverride],
+    ) {
         self.load_and_lower_internal(path);
 
         let runtime_designs = self.build_runtime_designs(design_path);
@@ -242,6 +286,11 @@ impl Runtime {
         // the graph itself, so all error sources are now reachable through
         // `self.composed_graph` once we stash it below.
         let mut graph = self.compose_root_graph(path, &runtime_designs);
+        self.unmatched_overrides = overrides
+            .iter()
+            .filter(|o| graph.override_parameter_value(&o.file, &o.parameter, o.value) == 0)
+            .cloned()
+            .collect();
         validate_instance_graph(&mut graph, &RuntimeBuiltinLookup { runtime: self });
 
         // Skip evaluation if there are validation errors. Validation errors
