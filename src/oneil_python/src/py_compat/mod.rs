@@ -15,7 +15,10 @@ pub use value_convert::{py_any_to_value, value_to_py_any};
 
 use pyo3::prelude::*;
 
-#[pymodule(name = "oneil")]
+// `submodule`: no `PyInit_oneil` symbol is emitted here. The Python wheel
+// exposes these types through `oneil._native` (see the `oneil` crate), and the
+// CLI injects this module into its embedded interpreter with `wrap_pymodule!`.
+#[pymodule(name = "oneil", submodule)]
 pub mod oneil_python_module {
     #[pymodule_export]
     pub use super::builtin::values;

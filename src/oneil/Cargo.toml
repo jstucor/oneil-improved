@@ -35,7 +35,15 @@ rust-lib = [
 	"oneil_runtime",
 	"oneil_shared",
 ]
-python-lib = ["oneil_python/python-lib", "pyo3"]
+python-lib = [
+	"oneil_python/python-lib",
+	"oneil_python/rust-lib",
+	"pyo3",
+	"oneil_runtime",
+	"oneil_output",
+	"oneil_shared",
+	"indexmap",
+]
 
 [dependencies]
 oneil_analysis = { path = "../oneil_analysis", optional = true }
@@ -52,6 +60,7 @@ oneil_frontend = { path = "../oneil_frontend", optional = true }
 oneil_runtime = { path = "../oneil_runtime", optional = true }
 oneil_shared = { path = "../oneil_shared", optional = true }
 pyo3 = { workspace = true, optional = true }
+indexmap = { workspace = true, optional = true }
 
 [lints]
 workspace = true

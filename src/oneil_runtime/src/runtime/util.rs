@@ -33,6 +33,7 @@ impl Runtime {
                 cache_write_policy,
             ),
             builtins: BuiltinRef::new(),
+            virtual_sources: IndexMap::new(),
         }
     }
 

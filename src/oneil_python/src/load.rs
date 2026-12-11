@@ -241,12 +241,19 @@ impl Drop for IsolatedImportState<'_> {
 }
 
 fn insert_oneil_module_into_python(py: Python<'_>) -> PyResult<()> {
-    // wrap the oneil_python_module into a Python module
-    let oneil_module = wrap_pymodule!(oneil_python_module)(py);
-
     // Import and get sys.modules
     let sys = PyModule::import(py, "sys")?;
     let py_modules: Bound<'_, PyDict> = sys.getattr("modules")?.cast_into()?;
+
+    // When Oneil runs inside a Python process through the `oneil` package
+    // (the Python API), that package is already imported and provides the
+    // same classes. Replacing it would break the host program.
+    if py_modules.contains("oneil")? {
+        return Ok(());
+    }
+
+    // wrap the oneil_python_module into a Python module
+    let oneil_module = wrap_pymodule!(oneil_python_module)(py);
 
     // Insert oneil_python_module into sys.modules
     py_modules.set_item("oneil", oneil_module)?;

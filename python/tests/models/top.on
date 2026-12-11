@@ -1,0 +1,8 @@
+submodel middle as x
+import helpers
+
+Top factor: f = 3
+$ Total area: total = f * area.x :m^2
+$ Doubled by Python: doubled = double(total) :m^2
+
+test : total > (0 :m^2)

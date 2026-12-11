@@ -62,9 +62,14 @@ impl Runtime {
             .expect("it was just inserted")
     }
 
-    /// Reads `path` from disk and inserts the result into the source cache.
+    /// Reads `path` from disk (or from the in-memory virtual sources, when one
+    /// is registered for `path`) and inserts the result into the source cache.
     /// Returns whether the content is new or changed.
     fn insert_source(&mut self, path: &SourcePath) -> InsertSourceResult {
+        if let Some(source) = self.virtual_sources.get(path) {
+            let source = source.clone();
+            return self.source_cache.insert(path.clone(), Ok(source));
+        }
         let result = match std::fs::read_to_string(path.as_path()) {
             Ok(source) => Ok(source),
             Err(e) => Err(SourceError::new(path.clone(), e)),

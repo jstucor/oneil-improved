@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Python API for using Oneil models from other code: `oneil.load(path)` returns a model whose inputs, outputs and dependencies can be listed, `model.eval(overrides)` evaluates it with in-memory overrides (plain numbers are read in the parameter's own unit, limits always apply, model files are never written), and `model.sweep` / `model.eval_many` run batches, optionally as a pandas DataFrame. See Appendix A of the guide and `examples/python/patch_antenna` (OpenEMS).
+- `Runtime::eval_model_with_overrides` and in-memory virtual sources in `oneil_runtime`.
+
+### Fixed
+
+- Evaluated parameters now record their dependencies on other models' parameters (`param.ref`); they were dropped because the output was built after the parameter's scope was popped.
+
 ### Security
 
 - The CLI uses pyo3 0.29, which fixes an out-of-bounds read in Python list and tuple iterators and a missing `Sync` bound on Python closures.

@@ -14,6 +14,7 @@ mod builtin;
 mod error;
 mod eval;
 mod ir;
+pub mod overrides;
 mod python;
 mod source;
 mod util;
@@ -25,7 +26,7 @@ use oneil_frontend::{
     BuiltinLookup, InstanceGraph,
     instance::graph::{ModelDesignInfo, UnitGraphCache},
 };
-use oneil_shared::paths::ModelPath;
+use oneil_shared::paths::{ModelPath, SourcePath};
 
 /// Adapter wiring the runtime's builtin table into the frontend's
 /// [`BuiltinLookup`] trait. Passed into
@@ -82,4 +83,10 @@ pub struct Runtime {
     python_import_cache: PythonImportCache,
     python_call_cache: PythonCallCache,
     builtins: BuiltinRef,
+    /// In-memory source files that shadow (or stand in for) files on disk.
+    ///
+    /// Used for generated design files such as the parameter overrides
+    /// supplied through the Python API. Nothing in here is ever written to
+    /// disk.
+    virtual_sources: IndexMap<SourcePath, String>,
 }
