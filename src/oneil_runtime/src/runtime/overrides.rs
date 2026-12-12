@@ -326,7 +326,7 @@ mod tests {
             designs.root.1,
             "design top\n\nr = 3 :km\nthrust.engine = 500 :N\n"
         );
-        assert!(designs.nested.is_empty());
+        assert_eq!(designs.nested, Vec::new());
     }
 
     #[test]
