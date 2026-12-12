@@ -202,9 +202,9 @@ mod tests {
 
     #[test]
     fn parse_override_rejects_bad_input() {
-        parse_override("rover.on=1").unwrap_err();
-        parse_override("/m/rover.on:m_c=abc").unwrap_err();
-        parse_override("/m/rover.on:m_c=inf").unwrap_err();
+        parse_override("rover.on=1").expect_err("expected a parse error");
+        parse_override("/m/rover.on:m_c=abc").expect_err("expected a parse error");
+        parse_override("/m/rover.on:m_c=inf").expect_err("expected a parse error");
     }
 
     #[test]
