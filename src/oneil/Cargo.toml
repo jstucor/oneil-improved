@@ -42,7 +42,6 @@ python-lib = [
 	"oneil_runtime",
 	"oneil_output",
 	"oneil_shared",
-	"indexmap",
 ]
 
 [dependencies]
@@ -60,7 +59,6 @@ oneil_frontend = { path = "../oneil_frontend", optional = true }
 oneil_runtime = { path = "../oneil_runtime", optional = true }
 oneil_shared = { path = "../oneil_shared", optional = true }
 pyo3 = { workspace = true, optional = true }
-indexmap = { workspace = true, optional = true }
 
 [lints]
 workspace = true
