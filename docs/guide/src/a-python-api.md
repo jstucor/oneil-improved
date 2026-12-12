@@ -1,6 +1,8 @@
 # Appendix A: Python library (`import oneil`)
 
-The `python-lib` Cargo feature builds Oneil’s Python extension module (`oneil_python::py_compat`). It exposes builtin values, units, and functions, plus Python classes for **Interval**, **MeasuredNumber**, and **Unit**.
+The `oneil` Python package lets other code load Oneil models, evaluate them with different inputs, and read the results with units. It is how simulation tools, notebooks and scripts use an Oneil model as their source of truth instead of copying numbers by hand. See [Using models from Python](#using-models-from-python).
+
+The package also exposes builtin values, units, and functions, plus Python classes for **Interval**, **MeasuredNumber**, and **Unit**. These come from the `python-lib` Cargo feature (`oneil_python::py_compat`).
 
 The Rust CLI enables `python-lib` by default. When a model [`import`](./11-importing-python.md)s a `.py` file, the CLI injects this same module into the machine’s installed Python 3.12, so helpers can `import oneil` without a pip package.
 
@@ -38,6 +40,124 @@ The package is named `oneil`. It exposes:
 | `oneil.Interval`       | Class for closed numeric intervals                                                      |
 | `oneil.MeasuredNumber` | Class for a number (scalar or interval) with a unit                                     |
 | `oneil.Unit`           | Class for dimensional units                                                             |
+| `oneil.load`           | Loads a model; returns an `oneil.Model` (see below)                                     |
+| `oneil.Model`, `oneil.Result`, `oneil.ParameterInfo` | Model evaluation API (see below)                          |
+| `oneil.parse_unit`, `oneil.convert` | Unit strings such as `"m/s^2"`, and conversion of values to plain numbers  |
+| `oneil.OneilError`, `oneil.LimitError`, `oneil.UnitError`, `oneil.UnknownParameterError` | Errors |
+
+---
+
+## Using models from Python
+
+```python
+import oneil
+
+model = oneil.load("antenna.on")         # .on model or .one design
+
+model.inputs()                           # parameters written as values
+model.outputs()                          # calculated parameters
+model.performance()                      # parameters marked with $
+
+result = model.eval({"eps_r": 3.38, "h": "1.524 :mm"})
+result["W"]                              # MeasuredNumber(42.2, mm)
+result.get("W", "mm")                    # 42.2, a plain float in mm
+```
+
+**Nothing is ever written to your model files.** Overrides are applied to an
+in-memory copy of the model for one evaluation, using the same mechanism as a
+[design file](./10-designs.md).
+
+### Parameter names
+
+Parameters are named the way Oneil writes them, the same as
+`oneil eval --params`:
+
+- `r` is `r` on the model you loaded.
+- `thrust.main_engine` is `thrust` on the instance `main_engine`.
+- `p.leaf.arm` is `p` on `leaf`, which is inside `arm` (innermost first).
+
+`model.parameters` maps every name to a `ParameterInfo` with its `label`,
+`unit`, baseline `value`, `expression`, `performance` flag, `is_input`,
+`depends_on`, `instance` and `file`. `model.dependencies(name)` and
+`model.dependents(name)` walk the dependency graph across files.
+
+### Overrides
+
+`model.eval(overrides)` takes a dict of name to value (keyword arguments work
+for root-model parameters: `model.eval(r=3000)`). A value can be:
+
+- **a plain number**, read in the parameter's own unit: `3000` for a parameter
+  declared `:m` means 3000 m;
+- **a `MeasuredNumber`**, converted to the parameter's unit;
+- **an `Interval`**, or a `bool`;
+- **a string** holding any Oneil expression, such as `"3 :km"` or
+  `"r_base * 1.1"`, evaluated in the scope of that parameter's model.
+
+The parameter's limits always apply. A value outside them raises
+`oneil.LimitError`; to explore a wider range, change the limits in the model.
+A value with the wrong dimensions raises `oneil.UnitError`, and a name the
+model does not have raises `oneil.UnknownParameterError`. Other problems raise
+`oneil.OneilError`, whose message matches the CLI and whose `diagnostics`
+attribute lists every message. Errors in an override report `<overrides>` as
+their file.
+
+Overrides last for one evaluation. Loading a `.one` design applies the design
+first and the overrides on top.
+
+### Results
+
+A `Result` is indexed by parameter name. Values are `MeasuredNumber` for
+quantities with units, `float` or `Interval` for plain numbers, and `bool` or
+`str` otherwise.
+
+- `result.get(name, "mm")` returns a plain number in the unit you ask for.
+- `result.magnitude(name)` returns a plain number in the parameter's own unit,
+  `result.unit(name)` that unit.
+- `result.child("main_engine")` gives the results of one instance.
+- `result.tests` and `result.all_tests_passed` report the model's tests. A
+  failing test does not raise.
+- `result.warnings` lists warnings, such as a Python function falling back.
+- `result.to_dict()`, and `result.to_series()` with pandas installed.
+
+Oneil defines `1 Hz` as `2*pi rad/s` (see [Units](./05-units.md)). Asking for
+`result.get("f", "Hz")` gives the familiar number; be careful when converting
+frequencies to `rad/s` or dividing them into lengths.
+
+### Sweeps and batches
+
+```python
+rows = model.sweep("eps_r", [2.2, 3.38, 4.3], outputs=["W", "L"])
+# [{"eps_r": 2.2, "W": 49.4, "L": 41.3}, ...]  plain numbers in each output's unit
+
+frame = model.eval_many(
+    [{"eps_r": e, "h": h} for e in (3.0, 4.3) for h in (0.8, 1.6)],
+    as_frame=True,                       # pandas DataFrame
+    errors="record",                     # keep going, put failures in an "error" column
+)
+```
+
+`outputs` defaults to the performance (`$`) parameters, or every output when
+the model marks none.
+
+### Python imports and caching
+
+A model's [`import`](./11-importing-python.md)ed `.py` files run in the
+calling Python process, with its packages, so any Python 3.10+ environment
+works (the CLI itself needs Python 3.12). Cached Python results in
+`__oncache__` are read; they are written only with
+`oneil.load(path, write_python_cache=True)`.
+
+### Example: OpenEMS
+
+[`examples/python/patch_antenna`](https://github.com/careweather/oneil/tree/main/examples/python/patch_antenna)
+defines a microstrip patch antenna in Oneil and simulates it in
+[OpenEMS](https://www.openems.de/). The script reads every dimension and
+material property from the model:
+
+```python
+result = oneil.load("patch_antenna.on").eval(overrides)
+patch.AddBox(start=[-result.get("L", "mm") / 2, ...], ...)
+```
 
 ---
 

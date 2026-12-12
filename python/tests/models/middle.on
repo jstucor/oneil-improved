@@ -1,0 +1,4 @@
+submodel leaf as y
+
+Middle scale: k = 2
+Middle area: area = k * area.y :m^2

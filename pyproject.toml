@@ -12,6 +12,7 @@ authors = [
 description = "Design specification language for system modeling (Rust CLI is primary; python-lib provides import oneil)"
 readme = "README.md"
 requires-python = ">=3.10"
+dependencies = []
 classifiers = [
 	"Development Status :: 5 - Production/Stable",
 	"Programming Language :: Rust",
@@ -19,6 +20,10 @@ classifiers = [
 	"Environment :: Console",
 	"Operating System :: POSIX :: Linux",
 ]
+
+[project.optional-dependencies]
+pandas = ["pandas"]
+test = ["pytest"]
 
 [project.urls]
 Homepage = "https://github.com/careweather/oneil"
@@ -31,3 +36,5 @@ features = ["python-lib"]
 all-features = false
 no-default-features = true
 manifest-path = "src/oneil/Cargo.toml"
+module-name = "oneil._native"
+python-source = "python"

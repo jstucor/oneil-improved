@@ -684,11 +684,9 @@ impl<'external, E: ExternalEvaluationContext> EvalContext<'external, E> {
 
                 let eval_result = eval_parameter::eval_parameter(&param, self);
 
-                if let Some(ref ak) = anchor_key {
-                    self.pop_active_model(ak);
-                }
-                self.pop_active_model(parameter_instance_key);
-
+                // Build the output while the parameter's scope is still active,
+                // so its external dependencies (`param.ref`) resolve against
+                // this instance's references.
                 let done_slot: Result<output::Parameter, Vec<EvalError>> = match eval_result {
                     Ok(epr) => Ok(eval_parameter::build_output_parameter(
                         epr.value,
@@ -699,6 +697,11 @@ impl<'external, E: ExternalEvaluationContext> EvalContext<'external, E> {
                     )),
                     Err(errs) => Err(errs),
                 };
+
+                if let Some(ref ak) = anchor_key {
+                    self.pop_active_model(ak);
+                }
+                self.pop_active_model(parameter_instance_key);
 
                 // Memoize the result.
                 self.models

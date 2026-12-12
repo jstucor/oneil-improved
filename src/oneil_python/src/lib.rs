@@ -33,5 +33,5 @@ pub use python_lib::*;
 
 #[cfg(feature = "python-lib")]
 mod python_lib {
-    pub use crate::py_compat::oneil_python_module;
+    pub use crate::py_compat::{oneil_python_module, py_any_to_value, value_to_py_any};
 }

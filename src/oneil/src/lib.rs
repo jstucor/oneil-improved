@@ -34,3 +34,6 @@ pub use python_lib::*;
 mod python_lib {
     pub use oneil_python::oneil_python_module;
 }
+
+#[cfg(feature = "python-lib")]
+pub mod python_api;

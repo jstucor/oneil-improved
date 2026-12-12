@@ -11,4 +11,4 @@ pub use cache::{
     CachePromptContext, CachePromptKind, CachePrompter, CachePrompterRef, CacheReadPolicy,
     CacheWritePolicy,
 };
-pub use runtime::Runtime;
+pub use runtime::{Runtime, overrides::ParameterOverride};

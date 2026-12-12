@@ -1,0 +1,43 @@
+~~~
+**patch_antenna** — a rectangular microstrip patch, sized with the
+transmission-line model (Balanis, *Antenna Theory*, ch. 14).
+
+This file is the source of truth for the antenna geometry. The OpenEMS script
+next to it (`openems_patch.py`) reads every dimension from here through the
+Oneil Python API instead of copying numbers by hand.
+~~~
+
+section Requirements
+
+Design frequency (1, 40): f_0 = 2.4 :GHz
+Speed of light: c_0 = 299792458 :m/s
+
+section Substrate
+
+Relative permittivity (1, 15): eps_r = 4.3
+Substrate thickness (0.1, 5): h = 1.6 :mm
+Loss tangent (0, 0.1): tan_d = 0.02
+
+Free-space wavelength: lambda_0 = 2 * pi * c_0 / f_0 :mm
+
+    ~ Oneil defines 1 Hz as 2*pi rad/s, so `c_0 / f_0` alone is the wavelength divided by 2*pi.
+
+section Patch
+
+$ Patch width: W = lambda_0 / 2 * sqrt(2 / (eps_r + 1)) :mm
+
+Effective permittivity: eps_eff = (eps_r + 1) / 2 + (eps_r - 1) / 2 * (1 + 12 * h / W)^(-0.5)
+
+Length extension: dL = 0.412 * h * (eps_eff + 0.3) * (W / h + 0.264) / ((eps_eff - 0.258) * (W / h + 0.8)) :mm
+
+$ Patch length: L = lambda_0 / (2 * sqrt(eps_eff)) - 2 * dL :mm
+
+section Layout
+
+Ground plane margin (0, 100): g = 20 :mm
+$ Substrate width: W_sub = W + 2 * g :mm
+$ Substrate length: L_sub = L + 2 * g :mm
+Feed inset from patch edge (0, 50): x_feed = 6 :mm
+Port resistance (1, 1000): R_feed = 50 :Ohm
+
+test : x_feed < L / 2
