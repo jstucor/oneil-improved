@@ -202,9 +202,9 @@ mod tests {
 
     #[test]
     fn parse_override_rejects_bad_input() {
-        assert!(parse_override("rover.on=1").is_err());
-        assert!(parse_override("/m/rover.on:m_c=abc").is_err());
-        assert!(parse_override("/m/rover.on:m_c=inf").is_err());
+        parse_override("rover.on=1").unwrap_err();
+        parse_override("/m/rover.on:m_c=abc").unwrap_err();
+        parse_override("/m/rover.on:m_c=inf").unwrap_err();
     }
 
     #[test]
