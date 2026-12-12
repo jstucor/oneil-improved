@@ -1,0 +1,79 @@
+{
+  "name": "oneil-visualizer",
+  "displayName": "Oneil Visualizer",
+  "description": "System tree and what-if sliders for Oneil models. Installs next to the official Oneil extension; it does not replace it.",
+  "version": "0.1.0",
+  "publisher": "jstucor",
+  "license": "MPL-2.0",
+  "icon": "./media/icon.png",
+  "engines": {
+    "vscode": "^1.91.0"
+  },
+  "categories": [
+    "Visualization"
+  ],
+  "activationEvents": [
+    "onUri"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "oneilVisualizer.display",
+        "title": "Oneil Visualizer: Display System",
+        "icon": "$(type-hierarchy)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "oneilVisualizer.display",
+          "when": "resourceExtname == .on || resourceExtname == .one",
+          "group": "navigation"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "oneilVisualizer.display",
+          "when": "resourceExtname == .on || resourceExtname == .one"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Oneil Visualizer",
+      "properties": {
+        "oneilVisualizer.cliPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the Oneil CLI that supports `oneil display`. When empty, uses the official extension's `oneil.serverPath`, then ONEIL_PATH, then `oneil` on PATH."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "npm run build:ext && npm run build:webview",
+    "build:ext": "node esbuild.mjs",
+    "build:webview": "vite build",
+    "typecheck": "tsc -p tsconfig.ext.json --noEmit && tsc -p tsconfig.webview.json --noEmit",
+    "test": "vitest run",
+    "package": "npm run build && npx @vscode/vsce package --no-dependencies"
+  },
+  "dependencies": {
+    "@dagrejs/dagre": "^1.1.8",
+    "oneil-ts-interfaces": "file:../packages/ts-interfaces",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "reactflow": "^11.11.4"
+  },
+  "devDependencies": {
+    "@types/node": "20.x",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.5",
+    "@types/vscode": "1.91.0",
+    "@vitejs/plugin-react": "^6.1.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3",
+    "vite": "^8.2.2",
+    "vitest": "^4.1.11"
+  }
+}

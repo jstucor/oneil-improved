@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `oneil display model.on` opens the model in the new Oneil Visualizer extension (`visualizer/`), which installs next to the official extension: a zoomable tree with one box per file, solid lines for `submodel`, dashed for `reference`, dotted for extraction aliases and Python imports. Click a line to see the values passed between two files. Click a value written in a model to slide it within its limits and see every value it changes highlighted.
+- `oneil display --json` prints the file-level system graph, and `--set FILE:PARAM=VALUE` evaluates it with what-if values (in the parameter's unit, in memory only; values outside the limits are rejected). Evaluation is headless: matplotlib uses the `Agg` backend and the Python call cache is never written.
+- The language server answers `oneil/systemGraph`, and sets `MPLBACKEND=Agg` (unless already set) so Python helpers never open windows from the editor.
+- Evaluated parameters carry their limits (`output::Parameter::limits`), expressed in the parameter's own unit.
+
 ### Security
 
 - The CLI uses pyo3 0.29, which fixes an out-of-bounds read in Python list and tuple iterators and a missing `Sync` bound on Python closures.

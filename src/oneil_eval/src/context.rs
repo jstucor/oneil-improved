@@ -694,6 +694,7 @@ impl<'external, E: ExternalEvaluationContext> EvalContext<'external, E> {
                         epr.value,
                         epr.expr_span,
                         epr.warnings,
+                        epr.limits,
                         param.as_ref(),
                         self,
                     )),

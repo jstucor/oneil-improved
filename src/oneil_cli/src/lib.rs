@@ -45,6 +45,7 @@ use crate::{
 
 mod cache_prompt;
 mod command;
+mod display;
 pub mod json_test_report;
 mod load_python_venv;
 mod panic_handler;
@@ -68,13 +69,25 @@ pub fn main() {
     let common_args = cli.get_common_args();
     apply_common_side_effects(common_args);
 
-    match cli.get_command() {
+    let command = cli.get_command();
+
+    // The visualizer and the language server must never open windows from
+    // Python helpers (e.g. matplotlib `plt.show()`).
+    if matches!(command, Commands::Display(_) | Commands::Lsp(_)) {
+        display::set_headless_env();
+    }
+
+    match command {
         Commands::Eval(eval_args) => handle_eval_command(eval_args),
         Commands::Check(check_args) => handle_check_command(check_args),
         Commands::Test(test_args) => handle_test_command(test_args),
         Commands::Tree(tree_args) => handle_tree_command(tree_args),
         Commands::Builtins(builtins_args) => handle_builtins_command(builtins_args.get_command()),
         Commands::Independent(independent_args) => handle_independent_command(independent_args),
+        Commands::Display(display_args) => {
+            let (cache_read, _) = cache_policies_from_common(&display_args.common);
+            display::handle_display_command(&display_args, cache_read);
+        }
         Commands::Lsp(lsp_args) => handle_lsp_command(lsp_args),
         Commands::Dev(dev_command) => handle_dev_command(dev_command),
     }

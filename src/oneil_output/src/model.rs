@@ -112,6 +112,30 @@ pub struct Parameter {
     pub expr_span: Span,
     /// Warnings produced while evaluating this parameter (e.g. Python fallback).
     pub warnings: Vec<EvalWarning>,
+    /// The parameter's evaluated limits, expressed in the parameter's own unit.
+    pub limits: ParameterLimits,
+}
+
+/// Evaluated limits of a parameter, with every bound expressed in the
+/// parameter's own (display) unit so it can be compared with its value
+/// directly.
+#[derive(Debug, Clone, Default)]
+pub enum ParameterLimits {
+    /// No limits declared: numbers must be non-negative (`(0, inf)`).
+    #[default]
+    Default,
+    /// Continuous `(min, max)` limits.
+    Range {
+        /// Lower bound.
+        min: Value,
+        /// Upper bound.
+        max: Value,
+    },
+    /// Discrete `[a, b, ...]` limits.
+    Discrete {
+        /// The allowed values.
+        values: Vec<Value>,
+    },
 }
 
 impl Parameter {

@@ -21,7 +21,7 @@ pub use error::{
 };
 pub use evaluated_value::EvaluatedValue;
 pub use interval::Interval;
-pub use model::{DebugInfo, Model, Parameter, PrintLevel, Test, TestResult};
+pub use model::{DebugInfo, Model, Parameter, ParameterLimits, PrintLevel, Test, TestResult};
 pub use number_kinds::{MeasuredNumber, Number};
 pub use type_::{NumberType, ValueType};
 pub use unit::{Dimension, DimensionMap, DisplayUnit, Unit};

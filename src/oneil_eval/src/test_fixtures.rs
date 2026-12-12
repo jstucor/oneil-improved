@@ -31,6 +31,7 @@ pub fn output_parameter(name: &str, value: Value) -> output::Parameter {
         dependencies: output::DependencySet::default(),
         expr_span: Span::synthetic(),
         warnings: Vec::new(),
+        limits: output::ParameterLimits::Default,
     }
 }
 
